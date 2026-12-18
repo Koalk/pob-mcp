@@ -1,4 +1,5 @@
 import type { PoBBuild, PoBGem } from "../types.js";
+import { asArray, skillGroupsOf } from "../utils/xmlCollections.js";
 
 interface GemData {
   name: string;
@@ -276,31 +277,9 @@ export class SkillGemService {
    * Extract skills from build
    */
   private extractSkills(build: PoBBuild): Array<{ gems: PoBGem[]; slot: string }> {
-    const skills: Array<{ gems: PoBGem[]; slot: string }> = [];
-
-    if (build.Skills?.SkillSet) {
-      const skillSets = Array.isArray(build.Skills.SkillSet)
-        ? build.Skills.SkillSet
-        : [build.Skills.SkillSet];
-
-      for (const skillSet of skillSets) {
-        if (skillSet.Skill) {
-          const skillArray = Array.isArray(skillSet.Skill) ? skillSet.Skill : [skillSet.Skill];
-
-          for (const skill of skillArray) {
-            if (skill.Gem) {
-              const gems = Array.isArray(skill.Gem) ? skill.Gem : [skill.Gem];
-              skills.push({
-                gems,
-                slot: skill.slot || "Unknown",
-              });
-            }
-          }
-        }
-      }
-    }
-
-    return skills;
+    return skillGroupsOf(build)
+      .filter((skill) => skill.Gem)
+      .map((skill) => ({ gems: asArray<PoBGem>(skill.Gem), slot: skill.slot || "Unknown" }));
   }
 
   /**
