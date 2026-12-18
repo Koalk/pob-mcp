@@ -15,6 +15,14 @@ export function parsePoedbText(html: string, base: string): string {
     .replace(/\s{2,}/g, '\n')
     .trim();
 
+  const lines = text.split('\n');
+  const itemLine = new RegExp(`^${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\S+$`);
+  const start = lines.findIndex(line => itemLine.test(line.trim()));
+  const end = lines.findIndex((line, i) => i > start && /^(Edit$|Wikis Content|Copyright)/.test(line.trim()));
+  if (start !== -1) {
+    text = lines.slice(start, end === -1 ? undefined : end).join('\n');
+  }
+
   return `=== poedb data for: ${base} ===\n\n${text.slice(0, 8000)}`;
 }
 
