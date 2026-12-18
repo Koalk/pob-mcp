@@ -8,6 +8,8 @@ description: Use when analyzing a Path of Exile build through the pob MCP server
 Verify the state PoB calculated before recommending a change. Keep saved-file
 stats, live engine stats, and assumptions separate.
 
+The `lua_*` tools need `POB_LUA_ENABLED=true` in the server environment; without it, use the XML tools only.
+
 ## Choose the right read path
 
 | Need | Tool or source |
