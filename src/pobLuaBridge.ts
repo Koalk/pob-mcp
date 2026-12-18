@@ -7,6 +7,7 @@ import fs from "fs/promises";
 import { randomUUID } from "crypto";
 import { atomicWriteFile } from "./utils/atomicWrite.js";
 import { resolvePoBLayout } from "./utils/pobLayout.js";
+import { BOOTSTRAP_BUILD_NAME } from "./server/bootstrapBuild.js";
 
 /**
  * Normalise CRLF/CR to LF before handing build XML to PoB, matching what PoB's own
@@ -416,6 +417,7 @@ export interface BatchModifyResult {
 export class PoBLuaApiClient {
   private loadedFilePath?: string;
   private buildGeneration = 0;
+  private userBuildLoaded = false;
 
   getLoadedFilePath(): string | undefined { return this.loadedFilePath; }
   private proc: ChildProcessWithoutNullStreams | null = null;
@@ -430,6 +432,8 @@ export class PoBLuaApiClient {
   isAlive(): boolean {
     return !this.killed && this.ready && !!this.proc;
   }
+
+  holdsUserBuild(): boolean { return this.userBuildLoaded; }
 
   constructor(options: PoBLuaApiOptions = {}) {
     // Prevent unhandled 'error' events (emitted on process exit) from crashing Node.js
@@ -704,6 +708,7 @@ export class PoBLuaApiClient {
   }
 
   async newBuild(params?: { className?: string; ascendancy?: string }): Promise<BuildLoadResult> {
+    this.userBuildLoaded = true;
     const res = await this.send({ action: "new_build", params: params || {} });
     if (!res.ok) throw new Error(res.error || "new_build failed");
     this.loadedFilePath = undefined;
@@ -739,6 +744,7 @@ export class PoBLuaApiClient {
     // A failed import may already have closed the previous native build.
     this.loadedFilePath = undefined;
     this.buildGeneration++;
+    this.userBuildLoaded = name !== BOOTSTRAP_BUILD_NAME;
     const res = await this.send({ action: "load_build_xml", params: { xml: normalizeEol(xml), name } });
     if (!res.ok) throw new Error(res.error || "load_build_xml failed");
     this.loadedFilePath = sourcePath ? path.resolve(sourcePath) : undefined;

@@ -12,7 +12,7 @@ let resolvers: Array<() => void> = [];
 
 jest.mock('../../src/pobLuaBridge.js', () => ({
   PoBLuaApiClient: jest.fn().mockImplementation(() => {
-    const inst = { start, stop, isAlive, loadBuildXml };
+    const inst = { start, stop, isAlive, loadBuildXml, holdsUserBuild: () => false };
     instances.push(inst);
     return inst;
   }),

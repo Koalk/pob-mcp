@@ -12,6 +12,7 @@ import type { ValidationService } from '../services/validationService.js';
 import type { BuildExportService } from '../services/buildExportService.js';
 import type { SkillGemService } from '../services/skillGemService.js';
 import type { PoBLuaApiClient } from '../pobLuaBridge.js';
+import type { EnsureClientOptions } from '../server/luaClientManager.js';
 
 /**
  * Context for basic build and tree handlers
@@ -42,7 +43,7 @@ interface LuaContext {
   pobDirectory: string;
   luaEnabled: boolean;
   getLuaClient: () => PoBLuaApiClient | null;
-  ensureLuaClient: () => Promise<void>;
+  ensureLuaClient: (options?: EnsureClientOptions) => Promise<void>;
   stopLuaClient: () => Promise<void>;
 }
 
@@ -120,7 +121,7 @@ export interface ContextDependencies {
   pobDirectory: string;
   luaEnabled: boolean;
   getLuaClient: () => PoBLuaApiClient | null;
-  ensureLuaClient: () => Promise<void>;
+  ensureLuaClient: (options?: EnsureClientOptions) => Promise<void>;
   stopLuaClient: () => Promise<void>;
 }
 

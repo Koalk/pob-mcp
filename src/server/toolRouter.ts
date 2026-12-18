@@ -10,6 +10,7 @@ import type { TradeApiClient } from "../services/tradeClient.js";
 import type { StatMapper } from "../services/statMapper.js";
 import type { ItemRecommendationEngine } from "../services/itemRecommendationEngine.js";
 import type { PoeNinjaClient } from "../services/poeNinjaClient.js";
+import type { EnsureClientOptions } from "./luaClientManager.js";
 
 // Import handlers
 import { handleListBuilds, handleAnalyzeBuild, handleCompareBuilds, handleGetBuildStats, handleGetBuildNotes, handleSetBuildNotes } from "../handlers/buildHandlers.js";
@@ -45,7 +46,7 @@ export interface ToolRouterDependencies {
   recommendationEngine: ItemRecommendationEngine | null;
   ninjaClient: PoeNinjaClient;
   getLuaClient: () => import("../pobLuaBridge.js").PoBLuaApiClient | null;
-  ensureLuaClient: () => Promise<void>;
+  ensureLuaClient: (options?: EnsureClientOptions) => Promise<void>;
 }
 
 type ToolResponse = Promise<{

@@ -36,7 +36,7 @@ import { ItemRecommendationEngine } from "./services/itemRecommendationEngine.js
 import { ContextBuilder } from "./utils/contextBuilder.js";
 
 // Import server modules
-import { LuaClientManager } from "./server/luaClientManager.js";
+import { LuaClientManager, type EnsureClientOptions } from "./server/luaClientManager.js";
 import type { ToolSchema } from "./server/toolSchemas.js";
 import { getToolSchemas, getLuaToolSchemas, getOptimizationToolSchemas, getConfigToolSchemas, getValidationToolSchemas, getExportToolSchemas, getSkillGemToolSchemas, getTradeToolSchemas, getPoeNinjaToolSchemas, getBuildGoalsToolSchemas } from "./server/toolSchemas.js";
 import { routeToolCall, type ToolRouterDependencies } from "./server/toolRouter.js";
@@ -145,7 +145,7 @@ class PoBMCPServer {
       pobDirectory: this.pobDirectory,
       luaEnabled: luaEnabled,
       getLuaClient: () => this.luaClientManager.getClient(),
-      ensureLuaClient: () => this.luaClientManager.ensureClient(),
+      ensureLuaClient: (options?: EnsureClientOptions) => this.luaClientManager.ensureClient(options),
       stopLuaClient: () => this.luaClientManager.stopClient(),
     });
 
@@ -290,7 +290,7 @@ class PoBMCPServer {
           recommendationEngine: this.recommendationEngine,
           ninjaClient: this.ninjaClient,
           getLuaClient: () => this.luaClientManager.getClient(),
-          ensureLuaClient: () => this.luaClientManager.ensureClient(),
+          ensureLuaClient: (options?: EnsureClientOptions) => this.luaClientManager.ensureClient(options),
         };
 
         // Route the tool call

@@ -4,6 +4,7 @@ export const MOCK_RESPONSES = {
   ready: { ready: true },
   ping: { ok: true },
   load_build_xml: { ok: true },
+  new_build: { ok: true },
   get_stats: {
     ok: true,
     stats: {
