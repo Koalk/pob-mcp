@@ -11,15 +11,24 @@ type ToolResponse = {
   }>;
 };
 
+export const DEFAULT_MAX_RESPONSE_CHARS = 5000;
+
+/** Parses POB_MAX_RESPONSE_CHARS; 0 disables the cap. */
+export function resolveMaxResponseChars(raw: string | undefined): number {
+  if (raw === undefined || raw.trim() === '') return DEFAULT_MAX_RESPONSE_CHARS;
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= 0 ? value : DEFAULT_MAX_RESPONSE_CHARS;
+}
+
 /**
  * Truncate response text if it exceeds a reasonable limit for Claude Desktop.
  * This prevents timeouts and reduces token usage when responses are too large.
  *
  * @param text - The text to truncate
- * @param maxLength - Maximum length before truncation (default: 5000 to minimize tokens)
+ * @param maxLength - Maximum length before truncation
  * @returns Truncated text with helpful message if truncated
  */
-function truncateResponse(text: string, maxLength: number = 5000): string {
+function truncateResponse(text: string, maxLength: number): string {
   if (text.length <= maxLength) {
     return text;
   }
@@ -39,13 +48,16 @@ function truncateResponse(text: string, maxLength: number = 5000): string {
  * Wrap handler result with truncation for large responses
  *
  * @param result - The handler result to wrap
- * @param maxLength - Maximum length before truncation (default: 5000 to minimize tokens)
+ * @param maxLength - Maximum length before truncation (default: 5000)
  * @returns The result with text truncated if needed
  */
 export function wrapWithTruncation(
   result: ToolResponse,
-  maxLength: number = 5000
+  maxLength: number = DEFAULT_MAX_RESPONSE_CHARS
 ): ToolResponse {
+  if (maxLength <= 0) {
+    return result;
+  }
   for (const block of result.content) {
     if (block.type === 'text') {
       block.text = truncateResponse(block.text, maxLength);
@@ -54,14 +66,10 @@ export function wrapWithTruncation(
   return result;
 }
 
-/**
- * Whether a tool's responses should be truncated, per its own schema flag.
- * The flag lives with the tool definition (see ToolSchema.truncatable) so a
- * new large-output tool cannot silently fall outside a hand-maintained list.
- */
 export function shouldTruncate(
   toolName: string,
   tools: Array<{ name: string; truncatable?: boolean }>
 ): boolean {
-  return tools.some((t) => t.name === toolName && t.truncatable === true);
+  const tool = tools.find((t) => t.name === toolName);
+  return tool !== undefined && tool.truncatable !== false;
 }

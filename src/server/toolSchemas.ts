@@ -19,13 +19,7 @@ export interface ToolSchema {
     properties?: Record<string, Record<string, unknown>> & { type?: string };
     required?: string[];
   };
-  /**
-   * Server-side policy flag: large text responses from this tool are
-   * truncated to keep token use bounded. Declared per tool next to its
-   * definition (the previous hand-maintained name list in index.ts rotted -
-   * five unbounded-output tools had silently fallen outside it). Never sent
-   * over the wire; stripped in ListTools.
-   */
+  /** `false` exempts the tool's output from the response cap. */
   truncatable?: boolean;
 }
 
@@ -36,7 +30,6 @@ export function getToolSchemas(): ToolSchema[] {
   return [
     {
       name: "analyze_build",
-      truncatable: true,
       description: "Analyze a Path of Building build file and extract detailed information including stats, skills, gear, passive skill tree analysis with keystones, notables, jewel sockets, build archetype detection, and optimization suggestions",
       inputSchema: {
         type: "object",
@@ -227,6 +220,7 @@ export function getToolSchemas(): ToolSchema[] {
     },
     {
       name: "get_build_notes",
+      truncatable: false,
       description: "Read the notes/documentation from a PoB build file",
       inputSchema: {
         type: "object",
@@ -348,6 +342,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "lua_get_build_snapshot",
+      truncatable: false,
       description: "Get a compact, current-state summary after loading or editing a build: metadata, core live stats, passive-node count, equipped items, and main skill gems. Use detailed tools only when you need the underlying data.",
       inputSchema: { type: "object", properties: {} },
     },
@@ -554,7 +549,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "export_full_stats",
-      truncatable: true,
+      truncatable: false,
       description: "Dumps every numeric stat PoB calculated for the loaded build's main skill (several hundred keys), plus per-skill DPS and minion stats. Use it when lua_get_stats lacks a stat or to check an exact key name. Pass filter, a case-insensitive substring, to keep the output small; an unfiltered call is large. Keys are raw engine names with no labels, and non-numeric stats are omitted. Read-only.",
       inputSchema: {
         type: "object",
@@ -627,7 +622,6 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "lua_get_stats",
-      truncatable: true,
       description: "Get comprehensive calculated stats from the currently loaded build (requires lua_load_build first). Use category='offense' for DPS details, category='defense' for survivability, category='all' returns a curated summary (about 15 rows per group); use export_full_stats for every numeric calculated stat. Avoid calling multiple times with different categories — pick the right one.",
       inputSchema: {
         type: "object",
@@ -641,7 +635,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "lua_get_tree",
-      truncatable: true,
+      truncatable: false,
       description: "Get passive tree allocation from currently loaded build",
       inputSchema: {
         type: "object",
@@ -1075,7 +1069,6 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "plan_leveling",
-      truncatable: true,
       description: "Generate an act-by-act leveling progression guide for a build, including skill gem progression, lab timing, and passive tree priority order",
       inputSchema: {
         type: "object",
@@ -1089,7 +1082,6 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "find_item_upgrades",
-      truncatable: true,
       description: "Generate a shopping spec for a gear slot — describes what item type, base, and mods to look for based on the build's current gaps (resistances, life, ES, DPS). Works with a loaded build in the Lua bridge. No trade API required.",
       inputSchema: {
         type: "object",
@@ -1117,7 +1109,6 @@ export function getOptimizationToolSchemas(): ToolSchema[] {
   return [
     {
       name: "analyze_defenses",
-      truncatable: true,
       description: "Ranks the build's defences by the binding constraint: the max hit PoB computes per damage type, lowest first, showing which hit kills this character. Use it before any defensive purchase, since TotalEHP averages across damage types. Max hits use capped resistance, so types at the cap tie, and validate_build does not report them. Figures reflect the loaded config and enemy settings.",
       inputSchema: {
         type: "object",
@@ -1136,7 +1127,6 @@ export function getOptimizationToolSchemas(): ToolSchema[] {
     },
     {
       name: "suggest_optimal_nodes",
-      truncatable: true,
       description: "AI-powered suggestion of optimal passive nodes based on build goals",
       inputSchema: {
         type: "object",
@@ -1159,7 +1149,6 @@ export function getOptimizationToolSchemas(): ToolSchema[] {
     },
     {
       name: "optimize_tree",
-      truncatable: true,
       description: "Full passive tree optimization - removes inefficient nodes and reallocates to better options",
       inputSchema: {
         type: "object",
@@ -1190,7 +1179,6 @@ export function getOptimizationToolSchemas(): ToolSchema[] {
     },
     {
       name: "analyze_items",
-      truncatable: true,
       description: "Analyze equipped items and suggest upgrades or improvements",
       inputSchema: {
         type: "object",
@@ -1205,7 +1193,6 @@ export function getOptimizationToolSchemas(): ToolSchema[] {
     },
     {
       name: "optimize_skill_links",
-      truncatable: true,
       description: "Analyze skill gem setups for 'more' multipliers, penetration, and support gem synergies. Flags missing multiplicative damage supports and suggests clear-speed vs bossing balance.",
       inputSchema: {
         type: "object",
@@ -1220,7 +1207,6 @@ export function getOptimizationToolSchemas(): ToolSchema[] {
     },
     {
       name: "create_budget_build",
-      truncatable: true,
       description: "Create a league-start/budget-friendly version of a build",
       inputSchema: {
         type: "object",
@@ -1353,7 +1339,6 @@ export function getValidationToolSchemas(): ToolSchema[] {
   return [
     {
       name: "validate_build",
-      truncatable: true,
       description: "Comprehensive build validation: resistances, life pool, defensive layers (avoidance/mitigation/recovery), mana sustain, accuracy, flask immunities, damage scaling. Provides prioritized critical/warning/info recommendations. PREFER this over get_build_issues — it covers both in one call. It does NOT report per-damage-type max hits, so use analyze_defenses when the question is which damage type kills the character or where a defensive point should go.",
       inputSchema: {
         type: "object",
@@ -1375,7 +1360,6 @@ export function getSkillGemToolSchemas(): ToolSchema[] {
   return [
     {
       name: "analyze_skill_links",
-      truncatable: true,
       description: "Analyze skill gem setup and evaluate support gem choices. Detects build archetype, rates each support gem, and identifies issues with current setup.",
       inputSchema: {
         type: "object",
@@ -1394,7 +1378,6 @@ export function getSkillGemToolSchemas(): ToolSchema[] {
     },
     {
       name: "suggest_support_gems",
-      truncatable: true,
       description: "Get intelligent support gem recommendations based on build archetype. Provides ranked suggestions with DPS estimates, cost, and reasoning.",
       inputSchema: {
         type: "object",
@@ -1425,7 +1408,6 @@ export function getSkillGemToolSchemas(): ToolSchema[] {
     },
     {
       name: "compare_gem_setups",
-      truncatable: true,
       description: "Compare multiple gem configurations side-by-side to evaluate different options. NOTE: Full DPS comparison requires Lua bridge integration (future enhancement).",
       inputSchema: {
         type: "object",
@@ -1477,7 +1459,6 @@ export function getSkillGemToolSchemas(): ToolSchema[] {
     },
     {
       name: "find_optimal_links",
-      truncatable: true,
       description: "Auto-generate the best support gem combination for a skill based on budget and optimization goal. Provides step-by-step upgrade path.",
       inputSchema: {
         type: "object",
@@ -1529,6 +1510,7 @@ export function getExportToolSchemas(): ToolSchema[] {
   return [
     {
       name: "export_build",
+      truncatable: false,
       description: "Export a copy of a build to an XML file. Creates a variant/copy from an existing build file. NOTE: This does NOT export from Lua bridge - use save_tree to apply Lua bridge modifications back to files.",
       inputSchema: {
         type: "object",
@@ -1586,6 +1568,7 @@ export function getExportToolSchemas(): ToolSchema[] {
     },
     {
       name: "snapshot_build",
+      truncatable: false,
       description: "Create a versioned snapshot of a build for easy rollback. Snapshots are stored separately with metadata tracking stats and changes.",
       inputSchema: {
         type: "object",
@@ -1608,6 +1591,7 @@ export function getExportToolSchemas(): ToolSchema[] {
     },
     {
       name: "list_snapshots",
+      truncatable: false,
       description: "List all snapshots for a build with metadata and stats",
       inputSchema: {
         type: "object",
@@ -1630,6 +1614,7 @@ export function getExportToolSchemas(): ToolSchema[] {
     },
     {
       name: "restore_snapshot",
+      truncatable: false,
       description: "Restore a build from a snapshot. Optionally creates a backup of current state before restoring.",
       inputSchema: {
         type: "object",
@@ -1652,6 +1637,7 @@ export function getExportToolSchemas(): ToolSchema[] {
     },
     {
       name: "export_build_summary",
+      truncatable: false,
       description: "Generate a clean markdown summary of the loaded build suitable for sharing on Reddit, Discord, or as build documentation",
       inputSchema: {
         type: "object",
@@ -1673,7 +1659,6 @@ export function getTradeToolSchemas(): ToolSchema[] {
     },
     {
       name: "search_trade_items",
-      truncatable: true,
       description: "Search the Path of Exile trade site for items with filters. Returns matching items with prices, stats, and seller information. Default limit is 5 items to minimize token usage.",
       inputSchema: {
         type: "object",
@@ -1799,7 +1784,6 @@ export function getTradeToolSchemas(): ToolSchema[] {
     },
     {
       name: "compare_trade_items",
-      truncatable: true,
       description: "Compare trade listings side by side with DPS/defense calculations. Takes listing ids from a prior search_trade_items result.",
       inputSchema: {
         type: "object",
@@ -1831,7 +1815,6 @@ export function getTradeToolSchemas(): ToolSchema[] {
     },
     {
       name: "find_resistance_gear",
-      truncatable: true,
       description: "Find trade listings that efficiently cover elemental or chaos resistance gaps within a per-item and total budget.",
       inputSchema: {
         type: "object",
@@ -1852,7 +1835,6 @@ export function getTradeToolSchemas(): ToolSchema[] {
     },
     {
       name: "search_cluster_jewels",
-      truncatable: true,
       description: "Search for cluster jewels with specific enchants and notables.",
       inputSchema: {
         type: "object",
@@ -1889,7 +1871,6 @@ export function getTradeToolSchemas(): ToolSchema[] {
     },
     {
       name: "generate_shopping_list",
-      truncatable: true,
       description: "Generate a prioritized shopping list of items to upgrade for a build within a budget.",
       inputSchema: {
         type: "object",
@@ -1921,7 +1902,6 @@ export function getBuildGoalsToolSchemas(): ToolSchema[] {
   return [
     {
       name: "get_build_issues",
-      truncatable: true,
       description: "Quick issue scan: uncapped resistances, low life, over-reserved mana, incomplete spell suppression. Lighter than validate_build. Use this for a fast check; use validate_build when you want full analysis including flask immunities and damage scaling. Do NOT call both.",
       inputSchema: {
         type: "object",
@@ -1930,7 +1910,6 @@ export function getBuildGoalsToolSchemas(): ToolSchema[] {
     },
     {
       name: "get_passive_upgrades",
-      truncatable: true,
       description: "Find the best unallocated notable passives to pick up next, ranked by their actual stat impact. Uses calcWith to simulate each candidate and scores by relative DPS/EHP gain.",
       inputSchema: {
         type: "object",
@@ -1949,24 +1928,22 @@ export function getBuildGoalsToolSchemas(): ToolSchema[] {
     },
     {
       name: "suggest_masteries",
-      truncatable: true,
       description: "Evaluate the effects available on allocated mastery nodes against the live PoB build and rank the strongest DPS and defence choices. Requires a loaded build.",
       inputSchema: { type: "object", properties: {} },
     },
     {
       name: "find_best_anointment",
-      truncatable: true,
       description: "Rank anointable notables for an equipped Amulet or anointable Belt using upstream PoB's non-destructive live stat simulation. Requires a loaded build with the selected item equipped.",
       inputSchema: { type: "object", properties: { slot: { type: "string", enum: ["Amulet", "Belt"] }, focus: { type: "string", enum: ["dps", "defence", "both"] }, max_results: { type: "number" } }, required: ["slot"] },
     },
     {
       name: "generate_weighted_trade_query",
+      truncatable: false,
       description: "Run upstream PoB's TradeQueryGenerator stat weights for an equipment slot of the loaded build and return the weighted trade request body as JSON (plus a trade-site link when league is given). Makes no Trade API request and needs no POE_SESSION_ID.",
       inputSchema: { type: "object", properties: { slot: { type: "string", description: "Equipment slot, e.g. 'Amulet', 'Ring 1', 'Body Armour', 'Weapon 1'" }, league: { type: "string", description: "Exact league name for the trade-site link (optional)" }, options: { type: "object" } }, required: ["slot"] },
     },
     {
       name: "analyze_build_cluster_jewels",
-      truncatable: true,
       description: "Analyze the cluster jewels currently equipped in the build, evaluate which notables synergize with the build archetype, and flag wasted notables",
       inputSchema: {
         type: "object",
