@@ -2,6 +2,7 @@ import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals
 import zlib from 'zlib';
 import { MockPoBProcess, createMockSpawn } from '../mocks/pobProcess.mock.js';
 import { SAMPLE_BUILD_XML, SAMPLE_ITEMS } from '../mocks/responses.mock.js';
+import { BOOTSTRAP_BUILD_NAME } from '../../src/server/bootstrapBuild.js';
 
 /** Encodes XML the way PoB's desktop Import tab does: zlib deflate, then URL-safe base64. */
 function toPobImportCode(xml: string, { raw = false } = {}): string {
@@ -173,6 +174,42 @@ describe('PoBLuaApiClient', () => {
       mockProcess.registerError('load_build_xml', 'invalid_xml');
 
       await expect(client.loadBuildXml('<invalid>')).rejects.toThrow('Failed to parse XML');
+    });
+  });
+
+  describe('holdsUserBuild', () => {
+    beforeEach(async () => {
+      await client.start();
+    });
+
+    it('is false before any build is loaded', () => {
+      expect(client.holdsUserBuild()).toBe(false);
+    });
+
+    it('is true once a user build is loaded', async () => {
+      await client.loadBuildXml(SAMPLE_BUILD_XML, 'Mirage');
+
+      expect(client.holdsUserBuild()).toBe(true);
+    });
+
+    it('is true once a new build is created', async () => {
+      await client.newBuild({ className: 'Witch' });
+
+      expect(client.holdsUserBuild()).toBe(true);
+    });
+
+    it('is false again when the bootstrap build is loaded', async () => {
+      await client.loadBuildXml(SAMPLE_BUILD_XML, 'Mirage');
+      await client.loadBuildXml(SAMPLE_BUILD_XML, BOOTSTRAP_BUILD_NAME);
+
+      expect(client.holdsUserBuild()).toBe(false);
+    });
+
+    it('stays true after the process is stopped', async () => {
+      await client.loadBuildXml(SAMPLE_BUILD_XML, 'Mirage');
+      await client.stop();
+
+      expect(client.holdsUserBuild()).toBe(true);
     });
   });
 

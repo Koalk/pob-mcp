@@ -39,11 +39,20 @@ function repoPath(...segments: string[]): string {
   );
 }
 
+const LOST_BUILD_HINT = 'The previously loaded build was lost — reload it with lua_load_build, then retry.';
+
+export interface EnsureClientOptions {
+  replacesBuild?: boolean;
+}
+
+type LostBuild = 'crashed' | 'stopped' | null;
+
 export class LuaClientManager {
   private client: PoBLuaApiClient | null = null;
   private enabled: boolean;
-  private starting: Promise<void> | null = null;
+  private starting: Promise<LostBuild> | null = null;
   private stopping: Promise<void> | null = null;
+  private userBuildLostOnStop = false;
 
   constructor(enabled: boolean) {
     this.enabled = enabled;
@@ -59,7 +68,7 @@ export class LuaClientManager {
   /**
    * Ensure the Lua client is initialized and ready
    */
-  async ensureClient(): Promise<void> {
+  async ensureClient(options: EnsureClientOptions = {}): Promise<void> {
     if (!this.enabled) {
       throw new Error('PoB Lua Bridge is not enabled. Set POB_LUA_ENABLED=true to use lua_* tools.');
     }
@@ -73,15 +82,25 @@ export class LuaClientManager {
       await this.stopping.catch(() => {});
     }
 
-    // A start is already in flight — join it instead of spawning a second process
+    let lost: LostBuild;
     if (this.starting) {
-      return this.starting;
+      // A start is already in flight — join it instead of spawning a second process
+      lost = await this.starting;
+    } else {
+      if (this.client && this.client.isAlive()) {
+        return; // Already initialized and healthy
+      }
+      lost = await this.startClient();
     }
 
-    if (this.client && this.client.isAlive()) {
-      return; // Already initialized and healthy
+    if (lost && !options.replacesBuild) {
+      throw new Error(lost === 'crashed'
+        ? `The PoB Lua bridge crashed and was restarted. ${LOST_BUILD_HINT}`
+        : `The PoB Lua bridge was stopped and restarted. ${LOST_BUILD_HINT}`);
     }
+  }
 
+  private startClient(): Promise<LostBuild> {
     let crashed = false;
     let deadClient: PoBLuaApiClient | null = null;
     if (this.client) {
@@ -97,25 +116,24 @@ export class LuaClientManager {
     // concurrent ensureClient() — two tool calls in one stdio read batch —
     // see starting===null and a dead client, take the same path, and spawn a
     // second bridge whose process nothing could ever stop.
-    const pending = (async () => {
+    const pending = (async (): Promise<LostBuild> => {
       if (deadClient) {
         try { await deadClient.stop(); } catch (e) { noteIgnoredError("stop of crashed bridge before restart (process already gone)", e); }
       }
       await this.initClient();
-      if (crashed) {
-        // The restarted bridge holds only the init-test build; proceeding silently
-        // would return blank-character stats as if they were the user's build.
-        throw new Error('The PoB Lua bridge crashed and was restarted. The previously loaded build was lost — reload it with lua_load_build, then retry.');
+      if (crashed) return 'crashed';
+      if (this.userBuildLostOnStop) {
+        this.userBuildLostOnStop = false;
+        return 'stopped';
       }
+      return null;
     })();
     this.starting = pending;
-    try {
-      await pending;
-    } finally {
-      if (this.starting === pending) {
-        this.starting = null;
-      }
-    }
+    const release = () => {
+      if (this.starting === pending) this.starting = null;
+    };
+    pending.then(release, release);
+    return pending;
   }
 
   private async initClient(): Promise<void> {
@@ -187,6 +205,9 @@ export class LuaClientManager {
       }
       if (this.client) {
         console.error('[Lua Bridge] Stopping client...');
+        if (this.client.holdsUserBuild()) {
+          this.userBuildLostOnStop = true;
+        }
         try {
           await this.client.stop();
         } catch (error) {

@@ -7,13 +7,14 @@ import { readBuildFile } from "../utils/namedBuild.js";
 import type { BuildService } from "../services/buildService.js";
 import { computeStatWeights, type ProbeResult, type StatWeightReport, type WeightFocus } from "../services/statWeights.js";
 import { parsePobShareInput, fetchPobShareCode } from "../services/pobShareFetch.js";
+import type { EnsureClientOptions } from "../server/luaClientManager.js";
 
 interface LuaHandlerContext {
   buildService?: Pick<BuildService, 'invalidateBuild'>;
   pobDirectory: string;
   luaEnabled: boolean;
   getLuaClient: () => PoBLuaApiClient | null;
-  ensureLuaClient: () => Promise<void>;
+  ensureLuaClient: (options?: EnsureClientOptions) => Promise<void>;
   stopLuaClient: () => Promise<void>;
 }
 
@@ -49,7 +50,7 @@ export async function handleLuaStop(context: LuaHandlerContext) {
 
 export async function handleLuaNewBuild(context: LuaHandlerContext, className?: string, ascendancy?: string) {
   return wrapHandler('create new build', async () => {
-    await context.ensureLuaClient();
+    await context.ensureLuaClient({ replacesBuild: true });
 
     const luaClient = context.getLuaClient();
     if (!luaClient) {
@@ -187,7 +188,7 @@ export async function handleLuaLoadBuild(
   name?: string
 ) {
   return wrapHandler('load build', async () => {
-    await context.ensureLuaClient();
+    await context.ensureLuaClient({ replacesBuild: true });
 
     const luaClient = context.getLuaClient();
     if (!luaClient) {
@@ -229,7 +230,7 @@ export async function handleLuaImportCode(
   name?: string
 ) {
   return wrapHandler('import build code', async () => {
-    await context.ensureLuaClient();
+    await context.ensureLuaClient({ replacesBuild: true });
 
     const luaClient = context.getLuaClient();
     if (!luaClient) {
@@ -893,7 +894,7 @@ export async function handleLuaGetBuildInfo(context: LuaHandlerContext) {
 
 export async function handleLuaReloadBuild(context: LuaHandlerContext, buildName?: string) {
   return wrapHandler('reload build', async () => {
-    await context.ensureLuaClient();
+    await context.ensureLuaClient(buildName ? { replacesBuild: true } : undefined);
     const luaClient = context.getLuaClient();
     if (!luaClient) throw new Error('Lua client not initialized');
 

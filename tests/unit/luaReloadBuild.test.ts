@@ -35,6 +35,20 @@ describe('handleLuaReloadBuild', () => {
     expect(String(readFile.mock.calls[0][0])).toBe('/builds/Luminary.XML');
   });
 
+  it('asks for a build-replacing ensure when a build name is given', async () => {
+    const ensureLuaClient = jest.fn(async (_options?: unknown) => {});
+    await handleLuaReloadBuild({ ...context, ensureLuaClient } as typeof context, 'Luminary');
+
+    expect(ensureLuaClient).toHaveBeenCalledWith({ replacesBuild: true });
+  });
+
+  it('asks for a plain ensure when reloading the live build, which reads its name', async () => {
+    const ensureLuaClient = jest.fn(async (_options?: unknown) => {});
+    await expect(handleLuaReloadBuild({ ...context, ensureLuaClient, getLuaClient: () => ({ loadBuildXml, getBuildInfo: async () => undefined }) } as unknown as typeof context, undefined)).rejects.toThrow();
+
+    expect(ensureLuaClient).toHaveBeenCalledWith(undefined);
+  });
+
   it('strips the suffix for the name handed to the bridge', async () => {
     await handleLuaReloadBuild(context, 'Luminary.XML');
 

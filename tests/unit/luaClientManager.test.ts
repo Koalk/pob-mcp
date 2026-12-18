@@ -9,7 +9,7 @@ const isAlive = jest.fn(() => true);
 const loadBuildXml = jest.fn(async () => ({}));
 
 jest.mock('../../src/pobLuaBridge.js', () => ({
-  PoBLuaApiClient: jest.fn().mockImplementation(() => ({ start, stop, isAlive, loadBuildXml })),
+  PoBLuaApiClient: jest.fn().mockImplementation(() => ({ start, stop, isAlive, loadBuildXml, holdsUserBuild: () => false })),
 }));
 
 import { LuaClientManager } from '../../src/server/luaClientManager.js';
