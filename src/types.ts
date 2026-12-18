@@ -120,6 +120,7 @@ export interface PoBBuild {
   };
   Skills?: {
     activeSkillSet?: string;
+    Skill?: PoBSkill | PoBSkill[];
     SkillSet?: PoBSkillSet | PoBSkillSet[];
   };
   Items?: {
