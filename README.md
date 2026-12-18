@@ -17,7 +17,7 @@ Uses an **unmodified [PathOfBuildingCommunity](https://github.com/PathOfBuilding
 ### Build Analysis (Always Available)
 - **List & Analyze Builds**: Browse builds and extract stats, skills, items, passive trees, and notes from XML
 - **Compare Builds**: Side-by-side build comparison
-- **File Watching**: Real-time detection of builds saved from PoB with automatic cache invalidation
+- **File Watching**: Change log of builds saved from PoB. Build reads check the file's modification time and size, so edits are picked up without watching
 - **Tree Analysis**: Compare passive trees, find paths to nodes, and discover nearby notables from saved builds
 
 ### High-Fidelity Calculations (Lua Bridge)

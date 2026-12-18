@@ -115,6 +115,44 @@ describe('BuildService', () => {
       expect(build1).toBe(build2); // Same object reference = cached
     });
 
+    describe('freshness', () => {
+      let mtimeMs: number;
+      const sizeOf = 1234;
+
+      beforeEach(() => {
+        mtimeMs = 1_000;
+        jest.spyOn(fs, 'stat').mockImplementation(
+          async () => ({ mtimeMs, size: sizeOf } as unknown as Awaited<ReturnType<typeof fs.stat>>),
+        );
+      });
+
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      it('should re-read a build as soon as its file changes', async () => {
+        await fs.writeFile(path.join(tempDir, 'live.xml'), sampleBuild);
+        const before = await buildService.readBuild('live.xml');
+        expect(before.Build?.level).toBe('90');
+
+        await fs.writeFile(path.join(tempDir, 'live.xml'), sampleBuild.replace('level="90"', 'level="92"'));
+        mtimeMs = 2_000;
+
+        const after = await buildService.readBuild('live.xml');
+        expect(after.Build?.level).toBe('92');
+      });
+
+      it('should keep serving an unchanged build from cache past the old 60 s TTL', async () => {
+        await fs.writeFile(path.join(tempDir, 'steady.xml'), sampleBuild);
+        const first = await buildService.readBuild('steady.xml');
+
+        jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 10 * 60_000);
+        const second = await buildService.readBuild('steady.xml');
+
+        expect(second).toBe(first);
+      });
+    });
+
     it('should handle builds in subdirectories', async () => {
       const subDir = path.join(tempDir, '3.27');
       await fs.mkdir(subDir);
