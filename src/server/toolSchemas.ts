@@ -248,7 +248,7 @@ export function getToolSchemas(): ToolSchema[] {
     },
     {
       name: "classify_item_affixes",
-      description: "Resolve an item's explicit mod lines back to the affixes that produced them, using Path of Building's ModExplicit (legacy ModItem) and ModMaster tables. Reports matched prefix and suffix counts, remaining slots when the classification is complete and unambiguous, affix ranges and minimum item levels, and which lines belong to one hybrid affix. USE THIS BEFORE recommending any craft or reroll: one affix can print several lines, and counting those lines separately inverts the answer (a hybrid energy shield prefix also prints stun recovery, which reads like a suffix). LIMITS: explicit mods only. Unmatched lines may be unrecognized explicit affixes that still occupy slots. Remaining slots are reported as unknown when any lines are unmatched or ambiguous. An item whose lines admit more than one reading is flagged as ambiguous rather than guessed. Slot counts assume a rare, which holds three prefixes and three suffixes; a magic item holds one of each.",
+      description: "Resolves an item's explicit mod lines back to the prefix and suffix affixes that produced them, with remaining open slots when the result is unambiguous. Call it before recommending any craft or reroll, since one affix can print several lines. Slot counts assume a rare (three prefixes, three suffixes); a magic item holds one of each. Explicit mods only: unmatched lines may still occupy slots, and slots are reported as unknown when any line is unmatched or ambiguous.",
       inputSchema: {
         type: "object",
         properties: {
@@ -290,7 +290,7 @@ export function getToolSchemas(): ToolSchema[] {
     },
     {
       name: "find_affix_tiers",
-      description: "Look up every tier of a rollable affix in Path of Building's ModExplicit table (ModItem on older installs): prefix or suffix, minimum item level, the value range per entry, and the base tags it can roll on. Displays affix names and item levels without inventing T1/T2 labels from filtered result order. Use it to price an affix before pricing an item, since a top-tier rare suffix often replaces a costly unique built around the same stat. LIMITS: slot filtering uses PoB's base tags, not slot names. Body armour bases carry str_armour / dex_armour / int_armour and their hybrids; influenced variants add a suffix like _elder or _shaper; a plain 'armour' tag exists too and does not cover the attribute-specific ones. Pass several tags when unsure. Mods whose spawn weights are all zero are excluded unless include_unobtainable is set.",
+      description: "Lists every tier of a rollable affix in PoB's ModExplicit table (ModItem on older installs): slot, minimum item level, value range per entry and base tags, without inventing T1/T2 labels. Slot filtering uses PoB base tags, not slot names, so pass several tags when unsure. Zero-weight mods are excluded unless include_unobtainable is set.",
       inputSchema: {
         type: "object",
         properties: {
@@ -466,7 +466,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "create_spec",
-      description: "Create a new passive tree spec in the currently loaded build, optionally copying an existing spec. Requires Lua bridge with a loaded build.",
+      description: "Create a new passive tree spec in the currently loaded build, optionally copying an existing spec. A build must be loaded.",
       inputSchema: {
         type: "object",
         properties: {
@@ -478,7 +478,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "delete_spec",
-      description: "Delete a passive tree spec from the currently loaded build. Requires Lua bridge with a loaded build.",
+      description: "Delete a passive tree spec from the currently loaded build. A build must be loaded.",
       inputSchema: {
         type: "object",
         properties: {
@@ -489,7 +489,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "rename_spec",
-      description: "Rename a passive tree spec in the currently loaded build. Requires Lua bridge with a loaded build.",
+      description: "Rename a passive tree spec in the currently loaded build. A build must be loaded.",
       inputSchema: {
         type: "object",
         properties: {
@@ -531,7 +531,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "lua_simulate",
-      description: "Answer a 'what if' about the loaded build without changing it: swap an item into a slot, toggle a flask, allocate or unallocate passives, or pick mastery effects, and get the resulting stats with the delta against the current build. This is the tool to reach for before recommending any gear or tree change, because it costs nothing to undo — nothing is written, nothing is saved, and the build the player has open is untouched. It also reports when the simulated gear would leave an attribute requirement unmet, which PoB itself will happily quote full DPS for even though the game would disable the item. What it does NOT do: it does not equip, buy, price or persist anything (use add_item for a real change); it does not check socket colours, links, item level or affix legality, so it will price a physically impossible item as if it existed; and it simulates one change at a time against the current build, not a sequence.",
+      description: "Answers a what-if about the loaded build without changing it, returning the stats and the delta against the current build for one change: an item swap, a flask toggle, passive allocation or mastery picks. Flags an unmet attribute requirement. Nothing is equipped, bought, priced or saved (use add_item for a real change), and sockets, links, item level and affix legality are not checked. A build must be loaded.",
       inputSchema: {
         type: "object",
         properties: {
@@ -548,7 +548,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     {
       name: "export_full_stats",
       truncatable: true,
-      description: "Dump every numeric stat PoB calculated for the loaded build's main skill (several hundred keys), plus per-skill DPS and minion stats. Use it when lua_get_stats does not carry the stat you need (for example a specific damage-type conversion, a hit-pool or cost figure, or a *MaximumHitTaken key), or to check the exact key name before passing it to another tool. Pass `filter` to keep only keys containing a substring; an unfiltered call is large. Limits: raw engine keys with no labels or units, values for the main skill only (full-DPS rows are listed under _skillDPS), and non-numeric stats are omitted. Read-only.",
+      description: "Dumps every numeric stat PoB calculated for the loaded build's main skill (several hundred keys), plus per-skill DPS and minion stats. Use it when lua_get_stats lacks a stat or to check an exact key name. Pass filter, a case-insensitive substring, to keep the output small; an unfiltered call is large. Keys are raw engine names with no labels, and non-numeric stats are omitted. Read-only.",
       inputSchema: {
         type: "object",
         properties: {
@@ -571,7 +571,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "parse_item",
-      description: "Check an item text with Path of Building's own parser WITHOUT adding or equipping it: returns the recognised base, rarity, item level, quality, requirements and the implicit / explicit / crafted / fractured / enchant mod lines, and lists any mod line PoB could not turn into a modifier (those calculate as nothing). Use it to validate pasted or hand-written item text before add_item or lua_simulate, since a mistyped affix or base otherwise fails silently or is priced as having no effect. Limits: it checks that PoB understands the text, not that the item can exist in game (affix legality, tiers, item level and influence are not validated). Read-only; needs the Lua bridge but no loaded build.",
+      description: "Checks item text with PoB's own parser without adding or equipping it: returns base, rarity, item level, quality, requirements and mod lines by category, and lists any line PoB cannot turn into a modifier (it calculates as nothing). Use it before add_item or lua_simulate. It checks that PoB understands the text, not that the item can exist in game. Read-only; needs the Lua bridge but no loaded build.",
       inputSchema: {
         type: "object",
         properties: {
@@ -582,7 +582,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "batch_modify",
-      description: "Apply several edits to the loaded build as ONE atomic unit: all of them land, or none do. The build is snapshotted first; if any change is rejected or fails, the snapshot is restored and the error says which change failed and whether the restored build was verified identical. Returns the stat delta of the whole batch. Use it to set up a coherent scenario (gear + config + tree + level) without leaving the build half-edited if one step is wrong. Changes run in order, up to 25. Limits: this really edits the in-memory build (use lua_simulate for a what-if that writes nothing); nothing is saved to disk; a batch is rejected up front if any change is malformed; config keys PoB does not recognise, tree nodes it cannot allocate and unknown slot names count as failures and trigger the rollback; skill/gem edits are not supported here (use the dedicated gem tools).",
+      description: "Applies several edits to the loaded build as one atomic unit and returns the stat delta of the whole batch. If any change fails, the build is restored from a snapshot and the error names the change; unknown config keys, unallocatable nodes and unknown slots count as failures. Up to 25 changes, run in order. This edits the in-memory build and saves nothing to disk. Skill and gem edits are not supported (use the gem tools).",
       inputSchema: {
         type: "object",
         properties: {
@@ -604,7 +604,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "lua_stat_weights",
-      description: "Measure what a typical high-tier roll of each common affix is worth to THIS build: percentage change in DPS and in EHP for about fifty affixes (life, resistances, armour, evasion, damage types, speed, crit, flat added damage, penetration), ranked. Use it to decide what to craft or buy for, or to explain why one affix matters more than another on this build. Each probe is a real PoB calculation (a copy of an equipped ring, amulet or armour piece with one extra line, nothing equipped or saved), so the numbers reflect the build's actual scaling, caps and breakpoints rather than a generic weighting. Resistances are limited to the room below their cap; an affix whose effect changes with size is flagged nonlinear; a line PoB cannot parse is reported rather than shown as zero. What it does NOT do: the figures are single-roll effects at the current build, not per-point exchange rates, and they shift as the build changes; it measures DPS and EHP only, so movement speed, recovery, charges and ailment effects are not scored; weapon-local mods (physical damage on a weapon, local attack speed) are not covered; it ranks affixes, not trade listings, and does not price anything.",
+      description: "Measures what a typical high-tier roll of each common affix is worth to the loaded build, as percentage DPS and EHP change, ranked. Each probe is a real PoB calculation on a copy of an equipped item; nothing is equipped or saved. Figures are single-roll effects that shift as the build changes; [nonlinear] rows vary with roll size; a line PoB cannot parse is reported, not shown as zero; movement speed, recovery, charges and weapon-local mods are not scored. A build must be loaded.",
       inputSchema: {
         type: "object",
         properties: {
@@ -615,7 +615,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "lua_get_ailments",
-      description: "Show non-damaging ailments (Shock, Chill, Scorch, Brittle, Sap) with what the DPS calculation is actually crediting next to what the main skill would inflict on the configured enemy. Call this for any build that shocks or chills: PoB applies a chance-based ailment only when its magnitude is entered by hand, so an uncounted shock silently understates every DPS figure. Magnitude is measured for the MAIN skill against the CURRENT enemy config, and it falls off steeply with enemy life, so re-read it per enemy rather than quoting one number for all content.",
+      description: "Shows non-damaging ailments (Shock, Chill, Scorch, Brittle, Sap) with what the DPS calculation credits, beside what the main skill would inflict on the current enemy config. Call it for any build that shocks or chills, since an uncounted shock understates every DPS figure. Magnitude falls steeply with enemy life, so re-read it per enemy.",
       inputSchema: { type: "object", properties: {} },
     },
     {
@@ -970,7 +970,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "toggle_socket_group",
-      description: "Enable or disable an entire socket group. Stats are recalculated. Requires Lua bridge with a loaded build.",
+      description: "Enable or disable an entire socket group. Stats are recalculated. A build must be loaded.",
       inputSchema: {
         type: "object",
         properties: {
@@ -988,7 +988,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     },
     {
       name: "toggle_gem",
-      description: "Enable or disable a single gem within a socket group. Stats are recalculated. Requires Lua bridge with a loaded build.",
+      description: "Enable or disable a single gem within a socket group. Stats are recalculated. A build must be loaded.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1111,7 +1111,7 @@ export function getOptimizationToolSchemas(): ToolSchema[] {
     {
       name: "analyze_defenses",
       truncatable: true,
-      description: "Ranks a build's defences by the BINDING CONSTRAINT: the max hit PoB computes per damage type (physical/fire/cold/lightning/chaos), lowest first, so you can see which hit kills this character and how much headroom the rest have. Use this before recommending any defensive purchase — TotalEHP averages across damage types and will rank a patch to the strongest type about level with a patch to the weakest. Also reports the usual layers (avoidance/mitigation/recovery, suppression, block, armour/PDR, regen). Limits: max hits use CAPPED resistance, so types at the cap tie and overcap counts for nothing here; the figures are for the currently loaded config and enemy settings. validate_build does NOT report max hits, so call this one for any survivability ranking.",
+      description: "Ranks the build's defences by the binding constraint: the max hit PoB computes per damage type, lowest first, showing which hit kills this character. Use it before any defensive purchase, since TotalEHP averages across damage types. Max hits use capped resistance, so types at the cap tie, and validate_build does not report them. Figures reflect the loaded config and enemy settings.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1240,7 +1240,7 @@ export function getConfigToolSchemas(): ToolSchema[] {
   return [
     {
       name: "get_config",
-      description: "View current configuration state including charge usage, enemy settings, and active conditions. Requires Lua bridge with a loaded build.",
+      description: "View current configuration state including charge usage, enemy settings, and active conditions. A build must be loaded.",
       inputSchema: {
         type: "object",
         properties: {},
@@ -1248,7 +1248,7 @@ export function getConfigToolSchemas(): ToolSchema[] {
     },
     {
       name: "set_config",
-      description: "Modify configuration inputs. Common keys — Charges: usePowerCharges, useFrenzyCharges, useEnduranceCharges | Conditions: buffFortification, conditionLeeching, conditionFullLife, conditionFullEnergyShield | Buffs: buffOnslaught | Enemy: enemyIsBoss ('None'/'Boss'/'Pinnacle'/'Uber'; legacy names 'Shaper'/'Sirus' map to 'Pinnacle', 'Atziri'/'Uber Atziri' to 'Boss'), enemyLevel | Build: bandit ('None'/'Oak'/'Alira'/'Kraityn'), pantheonMajorGod, pantheonMinorGod. Values outside an option's accepted set are rejected per key, never silently ignored. Pass the string '__unset__' as the value to clear a key back to PoB's default (removes the override instead of storing a value). Call get_config to see all current values.",
+      description: "Modifies configuration inputs such as charges, conditions, buffs, enemy type and level, bandit and pantheon. Keys include usePowerCharges, buffOnslaught, buffFortification, conditionFullLife, enemyIsBoss ('None'/'Boss'/'Pinnacle'/'Uber'), enemyLevel, bandit ('None'/'Oak'/'Alira'/'Kraityn'), pantheonMajorGod and pantheonMinorGod. A value outside an option's accepted set is rejected, never silently ignored. Pass '__unset__' to restore PoB's default. Call get_config to see current values.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1265,7 +1265,7 @@ export function getConfigToolSchemas(): ToolSchema[] {
     },
     {
       name: "set_enemy_stats",
-      description: "Configure enemy parameters for DPS calculations. Test against different enemy types (map boss, Shaper, Maven). Requires Lua bridge.",
+      description: "Configure enemy parameters for DPS calculations. Test against different enemy types (map boss, Shaper, Maven).",
       inputSchema: {
         type: "object",
         properties: {
@@ -1667,7 +1667,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
     {
       name: "search_trade_items",
       truncatable: true,
-      description: "Search the Path of Exile trade site for items with filters. Returns matching items with prices, stats, and seller information. Default limit is 5 items to minimize token usage. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
+      description: "Search the Path of Exile trade site for items with filters. Returns matching items with prices, stats, and seller information. Default limit is 5 items to minimize token usage.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1739,7 +1739,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
     },
     {
       name: "get_item_price",
-      description: "Quick price check for a specific item by name. Returns current market price and recent sales. REQUIRES: POE_TRADE_ENABLED environment variable set to true. IMPORTANT: Use the EXACT league name the user specifies.",
+      description: "Quick price check for a specific item by name. Returns current market price and recent sales. IMPORTANT: Use the EXACT league name the user specifies.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1766,7 +1766,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
     },
     {
       name: "get_leagues",
-      description: "Get list of currently active Path of Exile leagues. Use this to find the correct league name before searching trade or prices. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
+      description: "Get list of currently active Path of Exile leagues. Use this to find the correct league name before searching trade or prices.",
       inputSchema: {
         type: "object",
         properties: {},
@@ -1774,7 +1774,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
     },
     {
       name: "search_stats",
-      description: "Search for item stat/mod IDs to use in trade searches. Use this to find the correct stat_id values for mods you want to filter by. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
+      description: "Search for item stat/mod IDs to use in trade searches. Use this to find the correct stat_id values for mods you want to filter by.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1793,7 +1793,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
     {
       name: "compare_trade_items",
       truncatable: true,
-      description: "Compare trade listings side by side with DPS/defense calculations. Takes listing ids from a prior search_trade_items result. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
+      description: "Compare trade listings side by side with DPS/defense calculations. Takes listing ids from a prior search_trade_items result.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1825,7 +1825,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
     {
       name: "find_resistance_gear",
       truncatable: true,
-      description: "Find trade listings that efficiently cover elemental or chaos resistance gaps within a per-item and total budget. REQUIRES: POE_TRADE_ENABLED=true.",
+      description: "Find trade listings that efficiently cover elemental or chaos resistance gaps within a per-item and total budget.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1846,7 +1846,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
     {
       name: "search_cluster_jewels",
       truncatable: true,
-      description: "Search for cluster jewels with specific enchants and notables. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
+      description: "Search for cluster jewels with specific enchants and notables.",
       inputSchema: {
         type: "object",
         properties: {
@@ -1883,7 +1883,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
     {
       name: "generate_shopping_list",
       truncatable: true,
-      description: "Generate a prioritized shopping list of items to upgrade for a build within a budget. REQUIRES: POE_TRADE_ENABLED environment variable set to true.",
+      description: "Generate a prioritized shopping list of items to upgrade for a build within a budget.",
       inputSchema: {
         type: "object",
         properties: {
