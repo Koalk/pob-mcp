@@ -37,6 +37,26 @@ describe('handleBatchModify', () => {
     await expect(handleBatchModify(context, [{ type: 'set_level', level: 90 }])).rejects.toThrow('rolled back, restored build verified identical');
   });
 
+  it('accepts the set_config tool shape and sends it as a config object', async () => {
+    let sent: BatchChange[] = [];
+    const context = contextReturning(async (changes) => {
+      sent = changes;
+      return { applied: 1, delta: {} };
+    });
+    await handleBatchModify(context, [{ type: 'set_config', config_name: 'enemyLevel', value: 84 }]);
+    expect(sent).toEqual([{ type: 'set_config', config: { enemyLevel: 84 } }]);
+  });
+
+  it('keeps the config object shape unchanged', async () => {
+    let sent: BatchChange[] = [];
+    const context = contextReturning(async (changes) => {
+      sent = changes;
+      return { applied: 1, delta: {} };
+    });
+    await handleBatchModify(context, [{ type: 'set_config', config: { enemyLevel: 85 } }]);
+    expect(sent).toEqual([{ type: 'set_config', config: { enemyLevel: 85 } }]);
+  });
+
   it('rejects an empty batch before touching the bridge', async () => {
     const context = contextReturning(async () => {
       throw new Error('must not be called');

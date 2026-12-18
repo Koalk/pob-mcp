@@ -403,6 +403,7 @@ export interface ParsedItem {
 export type BatchChange =
   | { type: "equip_item"; item_text: string; slot: string }
   | { type: "set_config"; config: Record<string, string | number | boolean> }
+  | { type: "set_config"; config_name: string; value: string | number | boolean }
   | { type: "set_tree"; classId?: number; ascendClassId?: number; nodes: Array<number | string>; masteryEffects?: Record<string, number> }
   | { type: "update_tree_delta"; addNodes?: Array<number | string>; removeNodes?: Array<number | string>; masteryEffects?: Record<string, number> }
   | { type: "set_flask_active"; index: number; active: boolean }

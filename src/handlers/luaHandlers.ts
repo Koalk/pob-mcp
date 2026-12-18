@@ -401,6 +401,13 @@ export async function handleLuaGetStats(context: LuaHandlerContext, category?: s
   });
 }
 
+function toBatchConfigShape(change: BatchChange): BatchChange {
+  if (change.type === 'set_config' && 'config_name' in change && !('config' in change)) {
+    return { type: 'set_config', config: { [change.config_name]: change.value } };
+  }
+  return change;
+}
+
 const BATCH_HEADLINE_STATS = ['Life', 'EnergyShield', 'TotalEHP', 'CombinedDPS', 'TotalDPS', 'FullDPS', 'FireResist', 'ColdResist', 'LightningResist', 'ChaosResist'];
 const BATCH_MAX_ROWS = 30;
 
@@ -414,6 +421,7 @@ export async function handleBatchModify(context: LuaHandlerContext, changes: Bat
     if (!Array.isArray(changes) || changes.length === 0) {
       throw new Error('changes must be a non-empty array');
     }
+    changes = changes.map(toBatchConfigShape);
     await context.ensureLuaClient();
     const luaClient = context.getLuaClient();
     if (!luaClient) {
