@@ -202,12 +202,12 @@ schemas send less):
 
 | Configuration | Tools | Tool-list chars |
 |---|---|---|
-| Default | 40 | 22,049 |
-| `POB_LUA_ENABLED=true` | 104 | 56,554 |
-| plus `POE_TRADE_ENABLED=true` | 112 | 63,324 |
+| Default | 40 | 21,996 |
+| `POB_LUA_ENABLED=true` | 104 | 56,501 |
+| plus `POE_TRADE_ENABLED=true` | 112 | 63,209 |
 | Lean: `POB_LUA_ENABLED=true`, `POB_TOOLSETS=base,lua,buildGoals,validation,optimization` | 83 | 45,280 |
 
-`POE_SESSION_ID` adds `find_weighted_trade_items` (113 tools, 63,793 chars).
+`POE_SESSION_ID` adds `find_weighted_trade_items` (113 tools, 63,669 chars).
 
 ### Using the analysis skill in other projects
 
