@@ -30,7 +30,7 @@ export class WatchService {
     console.error(`[File Watcher] Starting to watch: ${this.pobDirectory}`);
 
     this.watcher = chokidar.watch(this.pobDirectory, {
-      ignored: /(^|[\/\\])\../, // ignore dotfiles
+      ignored: (filePath: string) => /(^|[\/\\])\./.test(path.relative(this.pobDirectory, filePath)),
       persistent: true,
       ignoreInitial: true, // don't trigger for existing files
       awaitWriteFinish: {
