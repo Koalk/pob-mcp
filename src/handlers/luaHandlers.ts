@@ -324,7 +324,7 @@ export async function handleLuaGetStats(context: LuaHandlerContext, category?: s
       const isAllMode = !category || category === 'all';
       const keep = (v: unknown) =>
         v != null && (!isAllMode || (v !== 0 && v !== '0'));
-      const entries = Object.entries(stats).filter(([, v]) => keep(v));
+      const entries = Object.entries(stats).filter(([k, v]) => k !== '_meta' && keep(v));
 
       // Group by offense/defense if showing all
       if (!category || category === 'all') {
