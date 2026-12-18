@@ -1,4 +1,5 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import os from 'os';
 import zlib from 'zlib';
 import { MockPoBProcess, createMockSpawn } from '../mocks/pobProcess.mock.js';
 import { SAMPLE_BUILD_XML, SAMPLE_ITEMS } from '../mocks/responses.mock.js';
@@ -18,6 +19,8 @@ jest.mock('child_process', () => ({
 // Now import after mocking
 import { PoBLuaApiClient } from '../../src/pobLuaBridge.js';
 
+const POB_SRC = os.tmpdir();
+
 describe('PoBLuaApiClient', () => {
   let client: PoBLuaApiClient;
   let mockProcess: MockPoBProcess;
@@ -25,7 +28,7 @@ describe('PoBLuaApiClient', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     client = new PoBLuaApiClient({
-      cwd: '/test/path',
+      cwd: POB_SRC,
       cmd: 'luajit',
       timeoutMs: 1000,
     });
@@ -45,7 +48,7 @@ describe('PoBLuaApiClient', () => {
         'luajit',
         ['HeadlessWrapper.lua'],
         expect.objectContaining({
-          cwd: '/test/path',
+          cwd: POB_SRC,
           env: expect.objectContaining({ POB_API_STDIO: '1' }),
           stdio: ['pipe', 'pipe', 'pipe'],
         })
@@ -102,6 +105,24 @@ describe('PoBLuaApiClient', () => {
       expect((error as Error).message).toContain("module 'lua-utf8'");
       expect((error as Error).message).toContain('luarocks');
       expect((error as Error).message).toContain('luautf8');
+    });
+
+    it('should name the POB_PATH directory when it does not exist, without spawning', async () => {
+      const savedPobPath = process.env.POB_PATH;
+      const missing = '/nonexistent/PathOfBuilding/src';
+      process.env.POB_PATH = missing;
+      try {
+        client = new PoBLuaApiClient({ cwd: missing, timeoutMs: 1000 });
+
+        const error = await client.start().catch((e: Error) => e);
+
+        expect((error as Error).message).toContain(`PoB directory not found: ${missing}`);
+        expect((error as Error).message).toContain(`POB_PATH points at ${missing}`);
+        expect(mockSpawn).not.toHaveBeenCalled();
+      } finally {
+        if (savedPobPath === undefined) delete process.env.POB_PATH;
+        else process.env.POB_PATH = savedPobPath;
+      }
     });
 
     it('should handle multiple non-JSON lines before ready banner', async () => {
