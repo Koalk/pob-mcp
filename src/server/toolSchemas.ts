@@ -169,7 +169,9 @@ export function getToolSchemas(): ToolSchema[] {
           },
           max_distance: {
             type: "number",
-            description: "Maximum path distance to search (default: 5)",
+            description: "Maximum path distance to search (default: 5, max: 8)",
+            default: 5,
+            maximum: 8,
           },
           filter: {
             type: "string",

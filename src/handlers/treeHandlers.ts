@@ -126,7 +126,7 @@ export async function handleGetNearbyNodes(
     const allocatedNodes = new Set<string>(allocatedNodeIds);
     const treeData = await context.treeService.getTreeData(treeVersion);
 
-    const distance = maxDistance || 3;
+    const distance = Math.min(maxDistance || 5, 8);
 
     // Find nearby nodes using TreeService
     const nearbyNodes = context.treeService.findNearbyNodes(
