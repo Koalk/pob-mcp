@@ -179,6 +179,7 @@ PoB does not have is an error. The server does not substitute another league's t
 |---|---|---|
 | `POB_DIRECTORY` | detected Builds dir | Path to your PoB builds directory |
 | `POB_LUA_ENABLED` | `false` | Set `"true"` to enable Lua bridge |
+| `POB_TOOLSETS` | (unset) | Comma list of tool groups to advertise: `base`, `lua`, `config`, `buildGoals`, `optimization`, `validation`, `export`, `skillGem`, `trade`, `poeNinja`. Unset advertises every group the other flags allow. `lua`, `config` and `buildGoals` still need `POB_LUA_ENABLED`, and `trade` still needs `POE_TRADE_ENABLED`. A call into an unlisted group is refused with the group and this variable named |
 | `POB_PATH` | installed PoB app, else `~/Projects/PathOfBuilding/src` | `src/` of a stock PathOfBuilding checkout. Usually unnecessary: an installed PoB is detected automatically (`POB_FORK_PATH` is a legacy alias) |
 | `POB_CMD` | `luajit` | Compatible LuaJIT executable; resolved through `PATH` unless an absolute path is supplied. Not detected from the app. A path ending in `.py` is a Python launcher script and is run with `POB_PYTHON` |
 | `POB_PYTHON` | `python` (Windows), `python3` | Python used when `POB_CMD` ends in `.py` |
@@ -190,6 +191,30 @@ PoB does not have is an error. The server does not substitute another league's t
 | `POE_SESSION_ID` | (none) | Your POESESSID cookie value; required for the `find_weighted_trade_items` tool |
 | `POE_CACHE_TTL` | `300` | Trade API response cache TTL in seconds |
 | `POE_RATE_LIMIT_PER_SECOND` | `4` | Trade API requests per second |
+
+### Token cost
+
+Clients that send full tool schemas pay for the advertised list on every request.
+Measured over stdio as the JSON length of the `tools` array (clients that defer
+schemas send less):
+
+| Configuration | Tools | Tool-list chars |
+|---|---|---|
+| Default | 40 | 22,049 |
+| `POB_LUA_ENABLED=true` | 104 | 56,554 |
+| plus `POE_TRADE_ENABLED=true` | 112 | 63,324 |
+| Lean: `POB_LUA_ENABLED=true`, `POB_TOOLSETS=base,lua,buildGoals,validation,optimization` | 83 | 45,280 |
+
+`POE_SESSION_ID` adds `find_weighted_trade_items` (113 tools, 63,793 chars).
+
+### Using the analysis skill in other projects
+
+`.claude/skills/analyzing-pob-builds` loads only inside this repository. To use it
+from another project, copy it into your user skills:
+
+```shell
+cp -r .claude/skills/analyzing-pob-builds ~/.claude/skills/
+```
 
 ### Saving and restoring builds
 
@@ -566,13 +591,11 @@ name returned by `get_leagues` when Trade is enabled, or use `Standard` explicit
 ### Analyze an existing build
 ```text
 1. lua_start
-2. lua_load_build (build_name: "MyBuild.xml")
-3. validate_build (build_name: "MyBuild.xml")
-4. lua_get_stats (category: "offense")
+2. lua_load_build (build_name: "MyBuild.xml")   ← returns the summary: life, DPS, EHP, resistances, top issues
+3. lua_get_stats (category: "offense")   ← only if the summary lacks a figure you need
 ```
 
-For a fast live issue scan instead of full validation, use `get_build_issues`.
-Use `analyze_defenses` separately when you need the detailed defensive breakdown.
+Use `get_build_issues` for the live issue list, and `analyze_defenses` for the detailed defensive breakdown.
 
 ### Build from scratch
 ```text
@@ -590,10 +613,9 @@ Use `analyze_defenses` separately when you need the detailed defensive breakdown
 1. lua_load_build (build_name: "MyBuild.xml")
 2. suggest_optimal_nodes (build_name: "MyBuild.xml", goal: "life", points_available: 5)
 3. search_tree_nodes (query: "maximum life")
-4. lua_get_tree   ← copy current node list
-5. lua_set_tree   ← add new nodes to the list
-6. lua_get_stats  ← verify improvement
-7. lua_save_build (build_name: "MyBuild.xml") ← persist
+4. update_tree_delta (the chosen node IDs to add)   ← also adds any path nodes needed to reach them
+5. lua_get_stats  ← verify improvement
+6. lua_save_build (build_name: "MyBuild.xml") ← persist
 ```
 
 Check reachability and point cost before applying a suggestion. Simulated stat

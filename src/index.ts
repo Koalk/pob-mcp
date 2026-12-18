@@ -40,6 +40,8 @@ import { LuaClientManager, type EnsureClientOptions } from "./server/luaClientMa
 import type { ToolSchema } from "./server/toolSchemas.js";
 import { getToolSchemas, getLuaToolSchemas, getOptimizationToolSchemas, getConfigToolSchemas, getValidationToolSchemas, getExportToolSchemas, getSkillGemToolSchemas, getTradeToolSchemas, getPoeNinjaToolSchemas, getBuildGoalsToolSchemas } from "./server/toolSchemas.js";
 import { routeToolCall, type ToolRouterDependencies } from "./server/toolRouter.js";
+import { advertisedTools, parseToolsets, type AdvertisedToolsOptions, type ToolsetName } from "./server/toolsets.js";
+import { buildInstructions } from "./server/instructions.js";
 import { wrapWithTruncation, shouldTruncate } from "./server/responseUtils.js";
 
 class PoBMCPServer {
@@ -64,6 +66,9 @@ class PoBMCPServer {
   // Server modules
   private luaClientManager: LuaClientManager;
 
+  private toolsets: ReadonlySet<ToolsetName> | null;
+  private advertisement: AdvertisedToolsOptions;
+
   /**
    * Every tool schema across all groups, regardless of runtime availability
    * gating. Used for policy lookups (truncatable), never for advertising:
@@ -85,6 +90,18 @@ class PoBMCPServer {
   }
 
   constructor() {
+    const luaEnabled = process.env.POB_LUA_ENABLED === 'true';
+    const tradeEnabled = process.env.POE_TRADE_ENABLED === 'true';
+    this.toolsets = parseToolsets(process.env.POB_TOOLSETS);
+    this.advertisement = {
+      luaEnabled,
+      tradeEnabled,
+      // Weighted search needs the Lua bridge (query generation) and an
+      // authenticated session (the Trade API rejects anonymous weighted sums)
+      weightedAvailable: Boolean(process.env.POE_SESSION_ID) && luaEnabled,
+      toolsets: this.toolsets,
+    };
+
     this.server = new Server(
       {
         name: "pob-mcp-server",
@@ -95,6 +112,7 @@ class PoBMCPServer {
           resources: {},
           tools: {},
         },
+        instructions: buildInstructions(advertisedTools(this.advertisement)),
       }
     );
 
@@ -114,7 +132,6 @@ class PoBMCPServer {
     console.error('[poe.ninja API] Client initialized');
 
     // Initialize Trade API client (if enabled)
-    const tradeEnabled = process.env.POE_TRADE_ENABLED === 'true';
     if (tradeEnabled) {
       const requestsPerSecond = parseInt(process.env.POE_RATE_LIMIT_PER_SECOND || '4', 10);
       const cacheTTL = parseInt(process.env.POE_CACHE_TTL || '300', 10);
@@ -131,7 +148,6 @@ class PoBMCPServer {
 
     // Initialize server modules
 
-    const luaEnabled = process.env.POB_LUA_ENABLED === 'true';
     this.luaClientManager = new LuaClientManager(luaEnabled);
 
     // Initialize context builder
@@ -237,40 +253,7 @@ class PoBMCPServer {
 
     // List available tools
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
-      // Get base tools
-      const tools: ToolSchema[] = getToolSchemas();
-
-      // Add Lua tools if enabled — the repo-owned stdio adapter drives a stock
-      // PoB checkout and supports the full action set
-      if (this.luaClientManager.isEnabled()) {
-        tools.push(...getLuaToolSchemas());
-        tools.push(...getConfigToolSchemas()); // Phase 9: Config tools (require Lua)
-        tools.push(...getBuildGoalsToolSchemas()); // Build diagnostics (require Lua)
-      }
-
-      // Add optimization tools
-      tools.push(...getOptimizationToolSchemas());
-
-      // Add validation tools
-      tools.push(...getValidationToolSchemas());
-
-      // Add export and persistence tools
-      tools.push(...getExportToolSchemas());
-
-      // Add skill gem analysis tools
-      tools.push(...getSkillGemToolSchemas());
-
-      // Add Trade API tools if enabled
-      if (this.tradeClient) {
-        // Weighted search needs the Lua bridge (query generation) and an
-        // authenticated session (the Trade API rejects anonymous weighted sums)
-        const weightedAvailable = Boolean(process.env.POE_SESSION_ID)
-          && this.luaClientManager.isEnabled();
-        tools.push(...getTradeToolSchemas().filter((tool) => tool.name !== 'find_weighted_trade_items' || weightedAvailable));
-      }
-
-      // Add poe.ninja API tools (always available)
-      tools.push(...getPoeNinjaToolSchemas());
+      const tools = advertisedTools(this.advertisement);
 
       // The truncatable flag is server-side policy, not part of the MCP wire
       // contract - strip it from what clients see.
@@ -291,6 +274,7 @@ class PoBMCPServer {
           ninjaClient: this.ninjaClient,
           getLuaClient: () => this.luaClientManager.getClient(),
           ensureLuaClient: (options?: EnsureClientOptions) => this.luaClientManager.ensureClient(options),
+          toolsets: this.toolsets,
         };
 
         // Route the tool call

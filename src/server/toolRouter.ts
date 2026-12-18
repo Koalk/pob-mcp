@@ -11,6 +11,7 @@ import type { StatMapper } from "../services/statMapper.js";
 import type { ItemRecommendationEngine } from "../services/itemRecommendationEngine.js";
 import type { PoeNinjaClient } from "../services/poeNinjaClient.js";
 import type { EnsureClientOptions } from "./luaClientManager.js";
+import { toolsetBlockMessage, type ToolsetName } from "./toolsets.js";
 
 // Import handlers
 import { handleListBuilds, handleAnalyzeBuild, handleCompareBuilds, handleGetBuildStats, handleGetBuildNotes, handleSetBuildNotes } from "../handlers/buildHandlers.js";
@@ -47,6 +48,7 @@ export interface ToolRouterDependencies {
   ninjaClient: PoeNinjaClient;
   getLuaClient: () => import("../pobLuaBridge.js").PoBLuaApiClient | null;
   ensureLuaClient: (options?: EnsureClientOptions) => Promise<void>;
+  toolsets?: ReadonlySet<ToolsetName> | null;
 }
 
 type ToolResponse = Promise<{
@@ -96,6 +98,9 @@ export async function routeToolCall(
   args: Record<string, unknown> | undefined,
   deps: ToolRouterDependencies
 ): ToolResponse {
+  const blocked = toolsetBlockMessage(name, deps.toolsets);
+  if (blocked) throw new Error(blocked);
+
   // Reject calls missing a declared-required argument BEFORE dispatch. Otherwise the
   // argument arrives as `undefined`, the handler may run anyway, and the tool can
   // report success having done nothing. A misspelled parameter is the usual cause,
