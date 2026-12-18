@@ -6,6 +6,7 @@ import {
 } from '../../src/server/toolSchemas.js';
 import {
   shouldTruncate, resolveMaxResponseChars, wrapWithTruncation, DEFAULT_MAX_RESPONSE_CHARS,
+  narrowingArgumentsOf,
 } from '../../src/server/responseUtils.js';
 
 const allTools = () => [
@@ -106,5 +107,51 @@ describe('response cap policy', () => {
     expect(result.content[0].text.startsWith('x'.repeat(6000))).toBe(true);
     expect(result.content[0].text.length).toBeLessThan(6500);
     expect(result.content[0].text).toContain('[Response truncated:');
+  });
+});
+
+describe('truncation footer', () => {
+  const lines = Array.from({ length: 2000 }, (_, i) => `row ${i} value`).join('\n');
+  const cut = (narrowing?: string[]) =>
+    wrapWithTruncation({ content: [{ type: 'text', text: lines }] }, 1000, narrowing).content[0].text;
+
+  it('states how many characters were omitted, so kept plus omitted equals the whole', () => {
+    const text = cut();
+    const match = text.match(/omitted (\d+) of (\d+) characters/);
+    expect(match).not.toBeNull();
+    const kept = text.slice(0, text.indexOf('\n\n[Response truncated'));
+    expect(kept.length + Number(match![1])).toBe(Number(match![2]));
+    expect(Number(match![2])).toBe(lines.length);
+  });
+
+  it('names the narrowing arguments the tool accepts', () => {
+    expect(cut(['limit', 'search'])).toContain('Narrow the output with the limit, search arguments.');
+    expect(cut(['category'])).toContain('Narrow the output with the category argument.');
+  });
+
+  it('says plainly when the tool has no narrowing argument', () => {
+    expect(cut([])).toContain('This tool has no argument that narrows the output.');
+  });
+
+  it('reads narrowing arguments from the schema, skipping required and non-narrowing ones', () => {
+    const schema = {
+      name: 't',
+      inputSchema: {
+        type: 'object' as const,
+        properties: { limit: {}, search: {}, slot: {}, include_node_ids: {}, build_name: {} },
+        required: ['slot', 'build_name'],
+      },
+    };
+    expect(narrowingArgumentsOf(schema)).toEqual(['limit', 'search']);
+    expect(narrowingArgumentsOf(undefined)).toEqual([]);
+  });
+
+  it('points real tools at their own arguments', () => {
+    const tools = allTools();
+    const of = (name: string) => narrowingArgumentsOf(tools.find((t) => t.name === name));
+    expect(of('find_affix_tiers')).toEqual(expect.arrayContaining(['max_results']));
+    expect(of('find_affix_tiers')).not.toContain('search');
+    expect(of('lua_get_stats')).toEqual(['category']);
+    expect(of('analyze_build')).toEqual([]);
   });
 });
