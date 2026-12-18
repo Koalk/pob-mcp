@@ -189,6 +189,7 @@ PoB does not have is an error. The server does not substitute another league's t
 | `POE_TRADE_ENABLED` | `false` | Enable Trade API tools |
 | `POE_SESSION_ID` | (none) | Your POESESSID cookie value; required for the `find_weighted_trade_items` tool |
 | `POE_CACHE_TTL` | `300` | Trade API response cache TTL in seconds |
+| `POE_LEAGUE` | (none) | League used when a trade or poe.ninja tool call omits `league` (an explicit `league` argument wins) |
 | `POE_RATE_LIMIT_PER_SECOND` | `4` | Trade API requests per second |
 
 ### Saving and restoring builds
@@ -544,6 +545,7 @@ Lua bridge build.
 
 Rates are fetched on demand and cached for 5 minutes. Pass the **exact** league
 name returned by `get_leagues` when Trade is enabled, or use `Standard` explicitly.
+Omitting `league` uses `POE_LEAGUE` when it is set.
 
 ### Trade API Tools (Require `POE_TRADE_ENABLED=true`)
 

@@ -1669,7 +1669,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
     {
       name: "find_weighted_trade_items",
       description: "Find build-specific best-in-slot listings using upstream PoB's native TradeQueryGenerator stat weights. Requires a loaded build, POE_TRADE_ENABLED=true, and POE_SESSION_ID (the official Trade API rejects anonymous weighted searches).",
-      inputSchema: { type: "object", properties: { league: { type: "string" }, slot: { type: "string" }, options: { type: "object" }, limit: { type: "number" } }, required: ["league", "slot"] },
+      inputSchema: { type: "object", properties: { league: { type: "string" }, slot: { type: "string" }, options: { type: "object" }, limit: { type: "number" } }, required: ["slot"] },
     },
     {
       name: "search_trade_items",
@@ -1741,7 +1741,6 @@ export function getTradeToolSchemas(): ToolSchema[] {
             description: "Maximum results (default: 5, max: 10)",
           },
         },
-        required: ["league"],
       },
     },
     {
@@ -1847,7 +1846,6 @@ export function getTradeToolSchemas(): ToolSchema[] {
           slots: { type: "array", items: { type: "string" }, description: "Optional slots to search, such as Ring 1, Belt, Boots, or Gloves." },
           limit: { type: "number", description: "Maximum recommendations (default: 8)." },
         },
-        required: ["league"],
       },
     },
     {
@@ -1884,7 +1882,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
             description: "Maximum results to return (default: 5)",
           },
         },
-        required: ["league", "jewel_size"],
+        required: ["jewel_size"],
       },
     },
     {
@@ -1908,7 +1906,7 @@ export function getTradeToolSchemas(): ToolSchema[] {
             enum: ["budget", "medium", "endgame"],
           },
         },
-        required: ["build_name", "league"],
+        required: ["build_name"],
       },
     },
   ];
@@ -2065,7 +2063,6 @@ export function getPoeNinjaToolSchemas(): ToolSchema[] {
             description: "EXACT league name as specified by user (e.g., 'Standard', 'Settlers', 'Keepers', 'Hardcore'). Do not substitute or change this value.",
           },
         },
-        required: ["league"],
       },
     },
     {
@@ -2083,7 +2080,6 @@ export function getPoeNinjaToolSchemas(): ToolSchema[] {
             description: "Minimum profit percentage to show (default: 1.0). Lower values find more opportunities but with smaller profits.",
           },
         },
-        required: ["league"],
       },
     },
     {
@@ -2108,7 +2104,7 @@ export function getPoeNinjaToolSchemas(): ToolSchema[] {
             description: "Amount of first currency to start with (default: 1)",
           },
         },
-        required: ["league", "currency_chain"],
+        required: ["currency_chain"],
       },
     },
   ];

@@ -37,6 +37,7 @@ import { handleSuggestWatchersEye } from "../handlers/jewelAdvisorHandlers.js";
 import { handleSuggestCrafting } from "../handlers/craftingAdvisorHandler.js";
 import { handleFindItemUpgrades as handleFindItemUpgradesNew } from "../handlers/itemShoppingHandler.js";
 import * as toolSchemas from "./toolSchemas.js";
+import { TRADE_LEAGUE_TOOLS, defaultTradeLeague, resolveTradeLeague } from "../utils/tradeLeague.js";
 import { handleClassifyItemAffixes, handleListCraftableMods, handleFindAffixTiers } from "../handlers/affixHandlers.js";
 
 export interface ToolRouterDependencies {
@@ -117,6 +118,10 @@ export async function routeToolCall(
   }
 
   // Create handler contexts using contextBuilder
+  if (TRADE_LEAGUE_TOOLS.has(name)) {
+    args = { ...args, league: resolveTradeLeague(name, args?.league) };
+  }
+
   const handlerContext = deps.contextBuilder.buildHandlerContext();
   const watchContext = deps.contextBuilder.buildWatchContext();
   const treeContext = handlerContext; // tree ops need the same fields as handler context
@@ -627,9 +632,7 @@ export async function routeToolCall(
       if (!deps.tradeClient) {
         throw new Error("Trade API is not enabled. Set POE_TRADE_ENABLED=true to enable.");
       }
-      if (!args || !args.league) {
-        throw new Error("Missing required argument: league");
-      }
+      if (!args) throw new Error("Missing arguments");
       const tradeContext = {
         tradeClient: deps.tradeClient,
         statMapper: deps.statMapper || undefined,
@@ -640,7 +643,7 @@ export async function routeToolCall(
 
     case "find_weighted_trade_items":
       if (!deps.tradeClient) throw new Error('Trade API is not enabled. Set POE_TRADE_ENABLED=true to enable.');
-      if (!args?.league || !args?.slot) throw new Error('find_weighted_trade_items requires league and slot');
+      if (!args?.slot) throw new Error('find_weighted_trade_items requires slot');
       return await handleFindWeightedTradeItems({ tradeClient: deps.tradeClient, statMapper: deps.statMapper || undefined, ninjaClient: deps.ninjaClient, getLuaClient: deps.getLuaClient, ensureLuaClient: deps.ensureLuaClient }, args as Parameters<typeof handleFindWeightedTradeItems>[1]);
 
     case "get_item_price": {
@@ -655,7 +658,7 @@ export async function routeToolCall(
       if (!args) throw new Error("Missing arguments");
       return await handleGetItemPrice(tradeContext, {
         item_name: args.item_name as string,
-        league: args.league as string | undefined,
+        league: (args.league as string | undefined) || defaultTradeLeague(),
         item_type: args.item_type as string | undefined,
         rarity: args.rarity as "unique" | "rare" | "magic" | "normal" | undefined,
       });
