@@ -483,7 +483,7 @@ export async function handleExportFullStats(context: LuaHandlerContext, filter?:
       ? `=== Full PoB stats matching "${needle}": ${shown} of ${total} ===`
       : `=== Full PoB stats: ${total} numeric values ===`;
     return {
-      content: [{ type: "text" as const, text: `${header}\n\n${JSON.stringify(picked, null, 2)}` }],
+      content: [{ type: "text" as const, text: `${header}\n\n${JSON.stringify(picked)}` }],
     };
   });
 }
@@ -554,7 +554,7 @@ export async function handleParseItem(context: LuaHandlerContext, text: string |
     }
 
     const item = await luaClient.parseItem(text);
-    const lines = [`=== Parsed item: ${item.name ?? item.base} ===`, '', JSON.stringify(item, null, 2)];
+    const lines = [`=== Parsed item: ${item.name ?? item.base} ===`, '', JSON.stringify(item)];
     if (item.unparsed.length > 0) {
       lines.push(
         '',

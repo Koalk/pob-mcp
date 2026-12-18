@@ -16,8 +16,9 @@ describe('handleExportFullStats', () => {
   it('returns every stat and the metadata when unfiltered', async () => {
     const text = textOf(await handleExportFullStats(contextReturning(stats)));
     expect(text).toContain('3 numeric values');
-    expect(text).toContain('"Life": 4000');
-    expect(text).toContain('"buildName": "b"');
+    expect(text).toContain('"Life":4000');
+    expect(text).toContain('"buildName":"b"');
+    expect(text).not.toContain('\n  "');
   });
 
   it('keeps only matching keys, case-insensitively, and still reports the metadata', async () => {
