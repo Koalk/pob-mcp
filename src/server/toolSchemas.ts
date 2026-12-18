@@ -594,7 +594,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
           changes: {
             type: "array",
             maxItems: 25,
-            description: "Ordered edits. Each has a `type`: equip_item {item_text, slot (exact PoB slot name, e.g. 'Body Armour')}; set_config {config: {optionName: value}}; set_tree {classId?, ascendClassId?, nodes: number[], masteryEffects?}; update_tree_delta {addNodes?, removeNodes?, masteryEffects?}; set_flask_active {index 1-5, active: boolean}; set_level {level 1-100}.",
+            description: "Ordered edits. Each has a `type`: equip_item {item_text, slot (exact PoB slot name, e.g. 'Body Armour')}; set_config {config: {optionName: value}} or {config_name, value} (same as the set_config tool); set_tree {classId?, ascendClassId?, nodes: number[], masteryEffects?}; update_tree_delta {addNodes?, removeNodes?, masteryEffects?}; set_flask_active {index 1-5, active: boolean}; set_level {level 1-100}.",
             items: {
               type: "object",
               properties: {
