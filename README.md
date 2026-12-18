@@ -17,7 +17,7 @@ Uses an **unmodified [PathOfBuildingCommunity](https://github.com/PathOfBuilding
 ### Build Analysis (Always Available)
 - **List & Analyze Builds**: Browse builds and extract stats, skills, items, passive trees, and notes from XML
 - **Compare Builds**: Side-by-side build comparison
-- **File Watching**: Real-time detection of builds saved from PoB with automatic cache invalidation
+- **File Watching**: Change log of builds saved from PoB. Build reads check the file's modification time and size, so edits are picked up without watching
 - **Tree Analysis**: Compare passive trees, find paths to nodes, and discover nearby notables from saved builds
 
 ### High-Fidelity Calculations (Lua Bridge)
@@ -191,6 +191,7 @@ PoB does not have is an error. The server does not substitute another league's t
 | `POE_TRADE_ENABLED` | `false` | Enable Trade API tools |
 | `POE_SESSION_ID` | (none) | Your POESESSID cookie value; required for the `find_weighted_trade_items` tool |
 | `POE_CACHE_TTL` | `300` | Trade API response cache TTL in seconds |
+| `POE_LEAGUE` | (none) | League used when a trade or poe.ninja tool call omits `league` (an explicit `league` argument wins) |
 | `POE_RATE_LIMIT_PER_SECOND` | `4` | Trade API requests per second |
 
 ### Token cost
@@ -570,6 +571,7 @@ Lua bridge build.
 
 Rates are fetched on demand and cached for 5 minutes. Pass the **exact** league
 name returned by `get_leagues` when Trade is enabled, or use `Standard` explicitly.
+Omitting `league` uses `POE_LEAGUE` when it is set.
 
 ### Trade API Tools (Require `POE_TRADE_ENABLED=true`)
 

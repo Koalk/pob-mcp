@@ -1,3 +1,4 @@
+import fs from "fs/promises";
 import { XMLParser } from "fast-xml-parser";
 import type { PoBBuild, CachedBuild, ParsedConfiguration, ConfigInput, ConfigSet, Flask, FlaskAnalysis, Jewel, JewelAnalysis, TreeSpec } from "../types.js";
 import { asArray, activeItemSetOf, itemSetsOf, itemTextMapOf } from "../utils/pobXml.js";
@@ -6,8 +7,16 @@ import { listBuildNames, readBuildFile } from "../utils/namedBuild.js";
 import { parseItem, itemLabel } from "./itemParser.js";
 import { TIMELESS_SEED_PHRASES } from "../data/itemFormat.generated.js";
 
-const CACHE_TTL_MS = 60_000;  // 60 seconds
 const CACHE_MAX_SIZE = 20;
+
+async function statBuildFile(buildPath: string): Promise<{ mtimeMs: number; size: number } | undefined> {
+  try {
+    const stat = await fs.stat(buildPath);
+    return { mtimeMs: stat.mtimeMs, size: stat.size };
+  } catch {
+    return undefined;
+  }
+}
 
 export class BuildService {
   private parser: XMLParser;
@@ -33,13 +42,13 @@ export class BuildService {
 
   async readBuild(buildName: string): Promise<PoBBuild> {
     const buildPath = resolveBuildFile(buildName, this.pobDirectory);
-    // Check cache — evict if stale
+    // Stat before reading: a write that lands after the stat leaves a stale stat in the cache, which the next read notices.
+    const stat = await statBuildFile(buildPath);
     const cached = this.buildCache.get(buildPath);
-    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    if (stat && cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
       return cached.data;
     }
 
-    // Cache miss or expired — read from file
     const content = await readBuildFile(buildName, this.pobDirectory);
     const parsed = this.parser.parse(content);
     const buildData = parsed.PathOfBuilding;
@@ -51,7 +60,9 @@ export class BuildService {
       if (oldest) this.buildCache.delete(oldest[0]);
     }
 
-    this.buildCache.set(buildPath, { data: buildData, timestamp: Date.now() });
+    if (stat) {
+      this.buildCache.set(buildPath, { data: buildData, timestamp: Date.now(), ...stat });
+    }
     return buildData;
   }
 

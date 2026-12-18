@@ -185,6 +185,8 @@ export interface ParsedConfiguration {
 export interface CachedBuild {
   data: PoBBuild;
   timestamp: number;
+  mtimeMs: number;
+  size: number;
 }
 
 // Phase 2: Optimization Suggestion Interfaces
