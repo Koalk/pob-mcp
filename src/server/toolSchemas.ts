@@ -621,7 +621,7 @@ export function getLuaToolSchemas(): ToolSchema[] {
     {
       name: "lua_get_stats",
       truncatable: true,
-      description: "Get comprehensive calculated stats from the currently loaded build (requires lua_load_build first). Use category='offense' for DPS details, category='defense' for survivability, category='all' only when you need everything at once. Avoid calling multiple times with different categories — pick the right one.",
+      description: "Get comprehensive calculated stats from the currently loaded build (requires lua_load_build first). Use category='offense' for DPS details, category='defense' for survivability, category='all' returns a curated summary (about 15 rows per group); use export_full_stats for every numeric calculated stat. Avoid calling multiple times with different categories — pick the right one.",
       inputSchema: {
         type: "object",
         properties: {
