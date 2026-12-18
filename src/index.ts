@@ -40,6 +40,7 @@ import { LuaClientManager, type EnsureClientOptions } from "./server/luaClientMa
 import type { ToolSchema } from "./server/toolSchemas.js";
 import { getToolSchemas, getLuaToolSchemas, getOptimizationToolSchemas, getConfigToolSchemas, getValidationToolSchemas, getExportToolSchemas, getSkillGemToolSchemas, getTradeToolSchemas, getPoeNinjaToolSchemas, getBuildGoalsToolSchemas } from "./server/toolSchemas.js";
 import { routeToolCall, type ToolRouterDependencies } from "./server/toolRouter.js";
+import { advertisedTools, parseToolsets, type ToolsetName } from "./server/toolsets.js";
 import { wrapWithTruncation, shouldTruncate } from "./server/responseUtils.js";
 
 class PoBMCPServer {
@@ -63,6 +64,8 @@ class PoBMCPServer {
 
   // Server modules
   private luaClientManager: LuaClientManager;
+
+  private toolsets: ReadonlySet<ToolsetName> | null;
 
   /**
    * Every tool schema across all groups, regardless of runtime availability
@@ -97,6 +100,8 @@ class PoBMCPServer {
         },
       }
     );
+
+    this.toolsets = parseToolsets(process.env.POB_TOOLSETS);
 
     // Default Path of Building directory (can be customized)
     this.pobDirectory = process.env.POB_DIRECTORY || defaultBuildsDirectory();
@@ -237,40 +242,14 @@ class PoBMCPServer {
 
     // List available tools
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
-      // Get base tools
-      const tools: ToolSchema[] = getToolSchemas();
-
-      // Add Lua tools if enabled — the repo-owned stdio adapter drives a stock
-      // PoB checkout and supports the full action set
-      if (this.luaClientManager.isEnabled()) {
-        tools.push(...getLuaToolSchemas());
-        tools.push(...getConfigToolSchemas()); // Phase 9: Config tools (require Lua)
-        tools.push(...getBuildGoalsToolSchemas()); // Build diagnostics (require Lua)
-      }
-
-      // Add optimization tools
-      tools.push(...getOptimizationToolSchemas());
-
-      // Add validation tools
-      tools.push(...getValidationToolSchemas());
-
-      // Add export and persistence tools
-      tools.push(...getExportToolSchemas());
-
-      // Add skill gem analysis tools
-      tools.push(...getSkillGemToolSchemas());
-
-      // Add Trade API tools if enabled
-      if (this.tradeClient) {
+      const tools = advertisedTools({
+        luaEnabled: this.luaClientManager.isEnabled(),
+        tradeEnabled: this.tradeClient !== null,
         // Weighted search needs the Lua bridge (query generation) and an
         // authenticated session (the Trade API rejects anonymous weighted sums)
-        const weightedAvailable = Boolean(process.env.POE_SESSION_ID)
-          && this.luaClientManager.isEnabled();
-        tools.push(...getTradeToolSchemas().filter((tool) => tool.name !== 'find_weighted_trade_items' || weightedAvailable));
-      }
-
-      // Add poe.ninja API tools (always available)
-      tools.push(...getPoeNinjaToolSchemas());
+        weightedAvailable: Boolean(process.env.POE_SESSION_ID) && this.luaClientManager.isEnabled(),
+        toolsets: this.toolsets,
+      });
 
       // The truncatable flag is server-side policy, not part of the MCP wire
       // contract - strip it from what clients see.
@@ -291,6 +270,7 @@ class PoBMCPServer {
           ninjaClient: this.ninjaClient,
           getLuaClient: () => this.luaClientManager.getClient(),
           ensureLuaClient: (options?: EnsureClientOptions) => this.luaClientManager.ensureClient(options),
+          toolsets: this.toolsets,
         };
 
         // Route the tool call
