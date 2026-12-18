@@ -1,4 +1,6 @@
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
+import chokidar from 'chokidar';
+import path from 'path';
 import { WatchService } from '../src/services/watchService';
 import { BuildService } from '../src/services/buildService';
 
@@ -224,6 +226,25 @@ describe('WatchService', () => {
       await watchService.stopWatching();
       expect(internals().watcher).toBeNull();
       expect(watchService.isWatchEnabled()).toBe(false);
+    });
+  });
+
+  describe('watching under a dot-prefixed ancestor', () => {
+    it('ignores dotfiles only below the watched directory', () => {
+      const buildsDir = path.join('/home/user/.config/pob', 'Builds');
+      const watchSpy = jest.spyOn(chokidar, 'watch');
+      const service = new WatchService(buildsDir, mockBuildService);
+
+      service.startWatching();
+      const { ignored } = watchSpy.mock.calls[0][1] as { ignored: (p: string) => boolean };
+
+      expect(ignored(path.join(buildsDir, 'Build.xml'))).toBe(false);
+      expect(ignored(path.join(buildsDir, 'Folder', 'Build.xml'))).toBe(false);
+      expect(ignored(path.join(buildsDir, '.Build.xml.swp'))).toBe(true);
+      expect(ignored(path.join(buildsDir, '.hidden', 'Build.xml'))).toBe(true);
+
+      watchSpy.mockRestore();
+      return service.stopWatching();
     });
   });
 });
