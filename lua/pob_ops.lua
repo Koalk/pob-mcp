@@ -667,7 +667,7 @@ function M.calc_with(params)
     end
     local parsed, item = pcall(Compat.construct, 'Item', params.repItem)
     if not parsed then return nil, 'invalid item text: ' .. tostring(item) end
-    if not item or not item.baseName then return nil, 'failed to parse item' end
+    if not item or not item.baseName then return nil, 'failed to parse item: no recognised base type' end
     item:NormaliseQuality()
     -- Quality moves the item's mods, so rebuild them as ItemsTab does after normalising.
     item:BuildModList()
