@@ -4,10 +4,30 @@ import { EventEmitter } from "events";
 import path from "path";
 import zlib from "zlib";
 import fs from "fs/promises";
+import { statSync } from "fs";
 import { randomUUID } from "crypto";
 import { atomicWriteFile } from "./utils/atomicWrite.js";
 import { resolvePoBLayout } from "./utils/pobLayout.js";
 import { BOOTSTRAP_BUILD_NAME } from "./server/bootstrapBuild.js";
+
+const isDirectory = (p: string): boolean => {
+  try {
+    return statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+};
+
+function missingPoBDirectoryMessage(src: string, source?: string): string {
+  const cause = source
+    ? `${source} points at ${src}, which does not exist.`
+    : `No POB_PATH is set, so the default location ${src} is used, and it does not exist.`;
+  return (
+    `Failed to start PoB Lua Bridge: PoB directory not found: ${src}\n\n` +
+    `${cause}\n` +
+    `Set POB_PATH to the PoB src directory (the one containing HeadlessWrapper.lua).`
+  );
+}
 
 /**
  * Normalise CRLF/CR to LF before handing build XML to PoB, matching what PoB's own
@@ -423,6 +443,7 @@ export class PoBLuaApiClient {
   getLoadedFilePath(): string | undefined { return this.loadedFilePath; }
   private proc: ChildProcessWithoutNullStreams | null = null;
   private options: ResolvedOptions;
+  private pobPathSource?: string;
   private buffer = "";
   private ready = false;
   private isSending = false;
@@ -440,6 +461,11 @@ export class PoBLuaApiClient {
     // Prevent unhandled 'error' events (emitted on process exit) from crashing Node.js
     this.dataEmitter.on("error", () => {});
     const forkSrc = options.cwd || process.env.POB_PATH || process.env.POB_FORK_PATH;
+    this.pobPathSource = !options.cwd
+      ? (process.env.POB_PATH ? "POB_PATH" : process.env.POB_FORK_PATH ? "POB_FORK_PATH" : undefined)
+      : options.cwd === process.env.POB_PATH ? "POB_PATH"
+      : options.cwd === process.env.POB_FORK_PATH ? "POB_FORK_PATH"
+      : "the cwd option";
     this.options = {
       cwd: forkSrc,  // may be undefined; resolved by layout detection in start()
       cmd: options.cmd || "luajit",
@@ -461,6 +487,9 @@ export class PoBLuaApiClient {
     this.loadedFilePath = undefined;
 
     const layout = resolvePoBLayout(this.options.cwd);
+    if (!isDirectory(layout.src)) {
+      throw new Error(missingPoBDirectoryMessage(layout.src, this.pobPathSource));
+    }
     this.options.cwd = layout.src;
 
     // ';' separates entries on ALL platforms; trailing ';;' appends Lua's defaults
