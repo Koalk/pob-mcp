@@ -35,6 +35,12 @@ describe('handleParseItem', () => {
     expect(text).not.toContain('WARNING');
   });
 
+  it('emits the parsed item as compact JSON', async () => {
+    const text = textOf(await handleParseItem(contextReturning(parsed()), 'item text'));
+    expect(text).toContain('"base":"Quilted Jacket"');
+    expect(text).not.toContain('\n  "');
+  });
+
   it('warns about mod lines PoB could not read', async () => {
     const text = textOf(await handleParseItem(contextReturning(parsed({ unparsed: ['+9 to Nonsense'] })), 'item text'));
     expect(text).toContain('WARNING');

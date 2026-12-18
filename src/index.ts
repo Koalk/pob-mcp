@@ -42,7 +42,9 @@ import { getToolSchemas, getLuaToolSchemas, getOptimizationToolSchemas, getConfi
 import { routeToolCall, type ToolRouterDependencies } from "./server/toolRouter.js";
 import { advertisedTools, parseToolsets, type AdvertisedToolsOptions, type ToolsetName } from "./server/toolsets.js";
 import { buildInstructions } from "./server/instructions.js";
-import { wrapWithTruncation, shouldTruncate } from "./server/responseUtils.js";
+import { wrapWithTruncation, shouldTruncate, resolveMaxResponseChars, narrowingArgumentsOf } from "./server/responseUtils.js";
+
+const maxResponseChars = resolveMaxResponseChars(process.env.POB_MAX_RESPONSE_CHARS);
 
 class PoBMCPServer {
   private server: Server;
@@ -280,12 +282,9 @@ class PoBMCPServer {
         // Route the tool call
         const result = await routeToolCall(name, args, routerDeps);
 
-        // Apply truncation for tools that opt in via their schema flag
-        // (ToolSchema.truncatable). The old hand-maintained name list here
-        // rotted - five unbounded-output tools had silently fallen outside
-        // it, while new tools could never learn to opt in.
-        if (shouldTruncate(name, this.allToolSchemas())) {
-          return wrapWithTruncation(result);
+        const schemas = this.allToolSchemas();
+        if (shouldTruncate(name, schemas)) {
+          return wrapWithTruncation(result, maxResponseChars, narrowingArgumentsOf(schemas.find((t) => t.name === name)));
         }
 
         return result;
